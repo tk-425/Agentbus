@@ -3,24 +3,42 @@
 .mcpkit/
 # END MCPKIT
 
+# Agent config
+.agents
 .agents/
+.antigravity
+.claude
 .claude/
+.codex
 .codex/
+.opencode
 .opencode/
+.pi
 .firecrawl/
-.mcpkit/
-.mcp.json
-opencode.json
 AGENTS.md
 CLAUDE.md
 
+# Docs
+.docs
 .docs/
+CONTEXT.md
 
+# Tool output
 .devflow/
 .devflow-archive/
+graphify-out
+.code-review-graph
+.codegraph
+.trail
+.pipeline
 
-CONTEXT.md
+# Tool config
+.mcp.json
+opencode.json
+.graphifyignore
 
 # Go
 /agentbus
 dist/
+
+.codegraph/
