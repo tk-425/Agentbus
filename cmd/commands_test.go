@@ -518,9 +518,10 @@ func TestRunStartIsNoOpWhenBrokerAlreadyRunning(t *testing.T) {
 func TestRunStartAbortsWithoutMultiplexer(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	// Neither multiplexer signal present: detection must fail.
+	// No multiplexer signal present: detection must fail.
 	t.Setenv("TMUX", "")
 	t.Setenv("HERDR_ENV", "")
+	t.Setenv("REX_BLOCK", "")
 
 	projectRoot := filepath.Join(home, "repo")
 	if err := os.MkdirAll(projectRoot, 0o700); err != nil {
@@ -557,6 +558,60 @@ func TestResolvePaneIDReadsHerdrPaneID(t *testing.T) {
 	t.Setenv("TMUX_PANE", "%7")
 	if got := resolvePaneID(""); got != "%7" {
 		t.Fatalf("resolvePaneID() = %q, want %%7 (from TMUX_PANE)", got)
+	}
+}
+
+func TestRegisterRexPane(t *testing.T) {
+	const current = "block:11111111-1111-1111-1111-111111111111"
+	const other = "block:22222222-2222-2222-2222-222222222222"
+	t.Setenv("TMUX_PANE", "")
+	t.Setenv("HERDR_PANE_ID", "")
+	t.Setenv("HERDR_PANE", "")
+	t.Setenv("REX_BLOCK", current)
+	if got := resolvePaneID(""); got != current {
+		t.Fatalf("resolvePaneID() = %q, want %s", got, current)
+	}
+
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Chdir(home)
+	b := broker.New()
+	srv := httptest.NewServer(b.Handler())
+	defer srv.Close()
+	addr, err := url.Parse(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := db.Open(sharedDBPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	if err := db.Migrate(d); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`INSERT INTO brokers (project_root, port) VALUES (?, ?)`, cwd, addr.Port()); err != nil {
+		t.Fatal(err)
+	}
+
+	oldName, oldPane := registerName, registerPane
+	t.Cleanup(func() { registerName, registerPane = oldName, oldPane })
+	for _, tc := range []struct{ explicit, pane, name string }{
+		{"", current, "pi-1"},
+		{other, other, "pi-2"},
+	} {
+		registerName, registerPane = "pi", tc.explicit
+		if err := runRegister(&cobra.Command{}, nil); err != nil {
+			t.Fatal(err)
+		}
+		inst, ok := b.Registry.Lookup(tc.name)
+		if !ok || inst.PaneID != tc.pane || inst.Backend != "rex" {
+			t.Fatalf("registration = %+v, %t; want pane %s with backend rex", inst, ok, tc.pane)
+		}
 	}
 }
 
