@@ -183,14 +183,14 @@ var (
 
 var registerCmd = &cobra.Command{
 	Use:   "register",
-	Short: "Register the current tmux pane as an agent",
+	Short: "Register the current multiplexer pane as an agent",
 	RunE:  runRegister,
 }
 
 func runRegister(cmd *cobra.Command, args []string) error {
 	paneID := resolvePaneID(registerPane)
 	if paneID == "" {
-		return fmt.Errorf("cannot determine pane: not inside tmux/herdr — pass --pane")
+		return fmt.Errorf("cannot determine pane: not inside tmux, herdr, or Rex — pass --pane")
 	}
 
 	projectRoot, err := os.Getwd()
@@ -202,7 +202,11 @@ func runRegister(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	name, err := c.Register(filepath.Base(projectRoot), registerName, paneID)
+	var backend []string
+	if multiplexer.IsRexPaneID(paneID) {
+		backend = []string{"rex"}
+	}
+	name, err := c.Register(filepath.Base(projectRoot), registerName, paneID, backend...)
 	if err != nil {
 		return err
 	}
@@ -212,8 +216,8 @@ func runRegister(cmd *cobra.Command, args []string) error {
 
 // resolvePaneID picks the pane the command runs in: an explicit --pane wins,
 // then the multiplexer's own environment. herdr exports the current pane as
-// HERDR_PANE_ID (e.g. w6:p1), matching the pane_id discovery stores; HERDR_PANE
-// is kept only as a legacy fallback.
+// HERDR_PANE_ID (e.g. w6:p1), with HERDR_PANE as a legacy fallback. Rex's
+// REX_BLOCK is already the full block ID used by discovery.
 func resolvePaneID(explicit string) string {
 	if explicit != "" {
 		return explicit
@@ -224,7 +228,10 @@ func resolvePaneID(explicit string) string {
 	if pane := os.Getenv("HERDR_PANE_ID"); pane != "" {
 		return pane
 	}
-	return os.Getenv("HERDR_PANE")
+	if pane := os.Getenv("HERDR_PANE"); pane != "" {
+		return pane
+	}
+	return os.Getenv("REX_BLOCK")
 }
 
 var whoamiCmd = &cobra.Command{
@@ -236,7 +243,7 @@ var whoamiCmd = &cobra.Command{
 func runWhoami(cmd *cobra.Command, args []string) error {
 	paneID := resolvePaneID("")
 	if paneID == "" {
-		return fmt.Errorf("cannot determine pane: not inside tmux/herdr")
+		return fmt.Errorf("cannot determine pane: not inside tmux, herdr, or Rex")
 	}
 
 	d, err := db.Open(sharedDBPath())
@@ -342,7 +349,7 @@ func runReply(cmd *cobra.Command, args []string) error {
 
 	paneID := resolvePaneID("")
 	if paneID == "" {
-		return fmt.Errorf("cannot determine pane: not inside tmux/herdr")
+		return fmt.Errorf("cannot determine pane: not inside tmux, herdr, or Rex")
 	}
 
 	d, err := db.Open(sharedDBPath())
@@ -538,7 +545,7 @@ func runLog(cmd *cobra.Command, args []string) error {
 
 var discoverCmd = &cobra.Command{
 	Use:   "discover",
-	Short: "Scan tmux panes and auto-register agents in project directory",
+	Short: "Scan multiplexer panes and auto-register agents in the project directory",
 	RunE:  runDiscover,
 }
 
