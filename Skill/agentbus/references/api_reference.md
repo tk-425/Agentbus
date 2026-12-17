@@ -8,7 +8,7 @@ human). All commands print to stdout and return a non-zero exit code on error.
 
 ### `agentbus whoami`
 Print the Agent instance name registered for the current pane (e.g. `claude-2`).
-Resolves the pane from `HERDR_PANE` / `TMUX_PANE`. Use its output as `--from`.
+Resolves the pane from `TMUX_PANE`, `HERDR_PANE_ID` (`HERDR_PANE` on older herdr), or `REX_BLOCK`. Use its output as `--from`.
 
 - Errors with `this pane is not registered` if the broker has not discovered
   this pane yet. Do not invent a name; tell the human the broker may not be

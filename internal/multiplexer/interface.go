@@ -1,6 +1,5 @@
-// Package multiplexer abstracts a terminal multiplexer backend (herdr or tmux)
-// behind a single interface the Watcher uses to inject Requests, capture output,
-// and detect when an Agent instance is Idle.
+// Package multiplexer lets the Watcher discover panes, inject Requests, and
+// detect when an Agent instance is Idle across supported terminal backends.
 package multiplexer
 
 import "time"
@@ -17,8 +16,7 @@ type Pane struct {
 	PID int
 }
 
-// Multiplexer is the backend contract used by the Watcher. Real herdr/tmux
-// implementations arrive in Task 8; Task 1 drives it with a mock.
+// Multiplexer is the backend contract used by discovery and the Watcher.
 type Multiplexer interface {
 	// Inject types text into the pane (used only for Requests, only while Idle).
 	Inject(paneID, text string) error

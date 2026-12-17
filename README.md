@@ -7,7 +7,7 @@ and receive messages from any *other* running agent on the same machine, in real
 time. Each agent lives in its own terminal pane; agentbus routes a **request**
 from one agent into another's pane, waits for it to finish, and delivers the
 **reply** back — all through a lightweight local broker and your terminal
-multiplexer (tmux or [herdr](https://github.com/tk-425/herdr)).
+multiplexer ([tmux](https://github.com/tmux/tmux), [herdr](https://github.com/tk-425/herdr), or [Rex](https://www.superlogical.com/rex)).
 
 ---
 
@@ -71,11 +71,21 @@ sequenceDiagram
 
 ## Requirements
 
-- [tmux](https://github.com/tmux/tmux) **or** [herdr](https://github.com/tk-425/herdr)
-  (the backend is selected from the current pane's runtime environment — tmux
-  inside a tmux pane, herdr inside a herdr pane; agentbus exits with an actionable
-  message when run outside both)
+- [tmux](https://github.com/tmux/tmux), [herdr](https://github.com/tk-425/herdr),
+  or [Rex](https://www.superlogical.com/rex). Agentbus selects the backend from
+  the current pane's environment, in that order (`TMUX`, `HERDR_ENV=1`, `REX_BLOCK`).
 - Go 1.26+ (to build from source)
+
+For Rex, keep `rex` on the broker's `PATH` (verified with Rex 1.0.1). Agentbus
+scans local terminal blocks across Rex sessions. It only types into a Rex pane
+when the foreground agent reports `idle` or `done` through [Rex program status](https://www.superlogical.com/rex/docs/build/program-status).
+A pane that doesn't report status can be discovered, but won't receive injected
+requests or reply notifications. To check whether an agent reports status, run
+this from another terminal using the agent's full Rex block ID:
+
+```bash
+rex --autostart=false block call -s '<block-id>' -b '<block-id>' program_status
+```
 
 ---
 
@@ -139,7 +149,7 @@ required to cut a release.
 
 ## Quickstart
 
-Run each agent in its own tmux/herdr pane inside the same project directory, then:
+Run each agent in its own tmux, herdr, or Rex pane inside the same project directory, then:
 
 ```bash
 # 1. Start the broker from inside the project directory you want to coordinate.
@@ -167,8 +177,9 @@ agentbus inbox --name codex-1
 #   [reply] from claude-1: No race found; queue access is serialized.
 ```
 
-Agents can also register themselves explicitly if auto-discovery doesn't pick
-them up:
+If an agent type isn't configured for discovery, add it first (for example,
+`agentbus add-agent --name pi --response-wait 2`). Agents can also register
+explicitly:
 
 ```bash
 agentbus register --name claude      # registers the current pane (auto-suffixes to claude-1, claude-2, …)
@@ -286,7 +297,7 @@ internal/
 ├── client/          # in-process + network client
 ├── db/              # SQLite schema and access
 ├── message/         # message model
-├── multiplexer/     # tmux + herdr backends, auto-detection
+├── multiplexer/     # tmux, herdr, and Rex backends, auto-detection
 ├── registry/        # shared agent registry
 ├── version/         # version string
 └── watcher/         # per-agent request delivery / reply notifications
@@ -301,5 +312,5 @@ Makefile
 - **Go** with [cobra](https://github.com/spf13/cobra) for the CLI
 - **SQLite** via [`modernc.org/sqlite`](https://pkg.go.dev/modernc.org/sqlite)
   (pure Go, no CGo)
-- **tmux** and **herdr** multiplexer backends
+- **tmux**, **herdr**, and **Rex** multiplexer backends
 - Released with [GoReleaser](https://goreleaser.com/)

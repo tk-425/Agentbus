@@ -11,6 +11,7 @@ func Backends() []Backend {
 	return []Backend{
 		{Name: "tmux", Multiplexer: NewTmux()},
 		{Name: "herdr", Multiplexer: NewHerdr()},
+		{Name: "rex", Multiplexer: NewRex()},
 	}
 }
 
@@ -21,6 +22,8 @@ func For(name string) (Multiplexer, bool) {
 		return NewTmux(), true
 	case "herdr":
 		return NewHerdr(), true
+	case "rex":
+		return NewRex(), true
 	default:
 		return nil, false
 	}
@@ -33,6 +36,8 @@ func NameOf(mux Multiplexer) string {
 		return "tmux"
 	case *Herdr:
 		return "herdr"
+	case *Rex:
+		return "rex"
 	default:
 		return ""
 	}
